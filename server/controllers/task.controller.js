@@ -1,0 +1,225 @@
+import pool from "../lib/db.js";
+
+export const createTask = async (req, res) => {
+  try {
+    const { title, description, tag, done } = req.body;
+
+    // Validate request body
+    if (!title || !description) {
+      return res.status(400).json({
+        success: false,
+        message: "Title and description are required.",
+      });
+    }
+
+    if (done !== undefined && typeof done !== "boolean") {
+      return res.status(400).json({
+        success: false,
+        message: "Done must be a boolean.",
+      });
+    }
+
+    const query = `
+      INSERT INTO task (title, description, tag, done)
+      VALUES ($1, $2, $3, $4)
+      RETURNING *;
+    `;
+
+    const values = [title, description, tag, done ?? false];
+
+    const { rows } = await pool.query(query, values);
+
+    res.status(201).json({
+      success: true,
+      message: "Task created successfully",
+      data: rows[0],
+    });
+  } catch (error) {
+    res.status(500).json({
+      success: false,
+      message: error.message,
+    });
+  }
+};
+// Get All Tasks
+export const getAllTasks = async (req, res) => {
+  try {
+    const { rows } = await pool.query(`
+      SELECT *
+      FROM task
+      ORDER BY created_at DESC
+    `);
+
+    res.status(200).json({
+      success: true,
+      message: rows.length ? "Tasks retrieved successfully" : "No tasks found",
+      count: rows.length,
+      data: rows,
+    });
+  } catch (error) {
+    res.status(500).json({
+      success: false,
+      message: error.message,
+    });
+  }
+};
+
+// Get Task
+export const getTask = async (req, res) => {
+  try {
+    const { id } = req.params;
+
+    if (!Number.isInteger(Number(id)) || Number(id) < 1) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid task ID.",
+      });
+    }
+
+    const { rows } = await pool.query(`SELECT * FROM task WHERE id = $1`, [id]);
+
+    if (rows.length === 0) {
+      return res.status(404).json({
+        success: false,
+        message: "Task not found",
+      });
+    }
+
+    res.status(200).json({
+      success: true,
+      message: "Task retrieved successfully",
+      data: rows[0],
+    });
+  } catch (error) {
+    res.status(500).json({
+      success: false,
+      message: error.message,
+    });
+  }
+};
+
+// Update Task
+export const updateTask = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { title, description, tag, done } = req.body;
+
+    if (!title || !description) {
+      return res.status(400).json({
+        success: false,
+        message: "Title and description are required.",
+      });
+    }
+
+    if (done !== undefined && typeof done !== "boolean") {
+      return res.status(400).json({
+        success: false,
+        message: "Done must be a boolean.",
+      });
+    }
+
+    const { rows } = await pool.query(
+      `
+      UPDATE task
+      SET
+        title = $1,
+        description = $2,
+        tag = $3,
+        done = $4,
+        updated_at = CURRENT_TIMESTAMP
+      WHERE id = $5
+      RETURNING *;
+      `,
+      [title, description, tag, done ?? false, id],
+    );
+
+    if (rows.length === 0) {
+      return res.status(404).json({
+        success: false,
+        message: "Task not found",
+      });
+    }
+
+    res.status(200).json({
+      success: true,
+      message: "Task updated successfully",
+      data: rows[0],
+    });
+  } catch (error) {
+    res.status(500).json({
+      success: false,
+      message: error.message,
+    });
+  }
+};
+
+// Delete Task
+export const deleteTask = async (req, res) => {
+  try {
+    const { id } = req.params;
+
+    const { rowCount } = await pool.query(`DELETE FROM task WHERE id = $1`, [
+      id,
+    ]);
+
+    if (rowCount === 0) {
+      return res.status(404).json({
+        success: false,
+        message: "Task not found",
+      });
+    }
+
+    res.status(200).json({
+      success: true,
+      message: "Task deleted successfully",
+    });
+  } catch (error) {
+    res.status(500).json({
+      success: false,
+      message: error.message,
+    });
+  }
+};
+
+// Search Task
+export const searchTasks = async (req, res) => {
+  try {
+    const { q } = req.query;
+
+    if (!q || q.trim() === "") {
+      return res.status(400).json({
+        success: false,
+        message: "Search query is required.",
+      });
+    }
+
+    const { rows } = await pool.query(
+      `
+      SELECT *
+      FROM task
+      WHERE title ILIKE $1
+         OR description ILIKE $1
+      ORDER BY created_at DESC
+      `,
+      [`%${q}%`],
+    );
+
+    if (rows.length === 0) {
+      return res.status(404).json({
+        success: false,
+        message: "No tasks found matching the search query.",
+      });
+    }
+
+    res.status(200).json({
+      success: true,
+      message: "Tasks retrieved successfully",
+      data: rows,
+    });
+  } catch (error) {
+    res.status(500).json({
+      success: false,
+      message: error.message,
+    });
+  }
+};
