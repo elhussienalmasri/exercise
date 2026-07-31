@@ -1,16 +1,22 @@
 # 📝 Tasks App
 
-A simple full-stack Tasks Application built with the PERN stack (PostgreSQL, Express.js, React.js, and Node.js). The application allows users to create, manage, search, and organize tasks using tags, with task data stored in a PostgreSQL database accessed through node-postgres (pg).
+A simple full-stack Tasks Application built with the PERN stack (PostgreSQL, Express.js, React.js, and Node.js). The application allows users to securely create, manage, search, and organize tasks using tags. Task data is stored in a PostgreSQL database accessed through node-postgres (`pg`).
+
+The application includes authentication powered by **Supabase Auth**, allowing users to securely sign up, log in, and manage their own tasks. Each authenticated user receives a JWT access token from Supabase, which is used to access protected API endpoints.
+
+Users can only create, update, and delete tasks that belong to their account. Task ownership is enforced by matching the authenticated Supabase user's ID (`req.user.id`) with the task's `user_id` stored in the database.
 
 ## 🚀 Features
 
-- ✨ Create a new task
-- 📄 View all tasks
-- ✏️ Update/Edit existing tasks
-- 🗑️ Delete tasks
+- 🔐 User authentication
+- ✨ Create tasks for the authenticated user
+- 📄 View tasks
+- ✏️ Update/Edit existing tasks (owner only)
+- 🗑️ Delete tasks (owner only)
 - 🏷️ Assign a tag to each task
 - 🕒 Automatically store the task creation time
 - 🔍 Search tasks
+- 🔒 Secure API endpoints using authentication tokens
 
 ---
 
@@ -30,6 +36,10 @@ A simple full-stack Tasks Application built with the PERN stack (PostgreSQL, Exp
 - 🐘 PostgreSQL
 - 📦 node-postgres (`pg`)
 
+### 🔐 Authentication
+
+- 🔑 Supabase Auth
+
 ---
 
 ## 📖 API Documentation
@@ -48,6 +58,26 @@ Using the Swagger UI, you can:
 - View request and response schemas.
 - Try API requests directly from your browser.
 - Explore example requests and responses.
+- Authenticate using the login endpoint and use the returned JWT access token for protected endpoints.
+
+### 🔐 Authentication
+
+Most task operations require authentication.
+
+To access protected endpoints:
+
+1. Open the Swagger UI documentation.
+2. Use the `/api/auth/login` endpoint to log in.
+3. Copy the returned `access_token` from the response.
+4. Click the **Authorize** button in Swagger UI.
+5. Enter the JWT access token to authenticate your requests.
+
+### 🔒 Task Permissions
+
+- Users must be authenticated to create tasks.
+- Users must be authenticated and the owner of the task to update tasks.
+- Users must be authenticated and the owner of the task to delete tasks.
+- Users cannot update or delete tasks that belong to another user.
 
 ---
 
@@ -82,6 +112,7 @@ TaskApp
 └── server
     ├── Dockerfile
     ├── controllers
+    │   ├── auth.controller.js
     │   └── task.controller.js
     ├── database
     │   ├── schema.js
@@ -89,16 +120,18 @@ TaskApp
     ├── index.js
     ├── lib
     │   ├── db.js
+    │   ├── supabase.js
     │   └── swagger.js
+    ├── middleware
+    │   └── auth.js
     ├── package-lock.json
     ├── package.json
     └── routes
+        ├── auth.route.js
         └── task.route.js
 ```
 
 ---
-
-
 
 ## ⚙️ Installation
 
@@ -126,6 +159,9 @@ DB_NAME=
 
 DB_HOST=
 DB_PORT=
+
+SUPABASE_URL=
+SUPABASE_SECRET_KEY=
 
 API_URL=
 ```
@@ -182,6 +218,8 @@ DB_HOST=
 DB_PORT=
 DB_NAME=
 PORT=
+SUPABASE_URL=
+SUPABASE_SECRET_KEY=
 ```
 
 > **Note:** `PORT` defaults to `5000`.
@@ -226,7 +264,6 @@ http://localhost:5000
 
 (or on the port specified by the `PORT` environment variable).
 
-
 ## 🗄️ Database Initialization
 
 When you start the backend server:
@@ -249,8 +286,13 @@ After the `task` table is created, the application checks whether it contains an
 
 Each seeded task includes:
 
+- `user_id` – A fake user ID used for development seed data only.
 - `created_at` – Automatically set to the current date and time.
 - `updated_at` – Automatically set to the current date and time.
+
+> **Note:** Seed tasks are created with a fake `user_id` for development purposes. Real tasks created by users will use the authenticated Supabase user's ID (`req.user.id`).
+
+Since task ownership is enforced, seeded tasks cannot be edited or deleted by regular authenticated users unless their authenticated user ID matches the task's `user_id`. This prevents users from modifying or deleting tasks that do not belong to them.
 
 ### Example
 
@@ -264,14 +306,15 @@ The screenshot below shows the automatically seeded tasks in the `task` table af
 
 The `task` table contains the following fields:
 
-| Field | Description |
-| ------ | ----------- |
-| ID | Unique identifier for the task (`SERIAL PRIMARY KEY`) |
-| Title | Task title |
-| Description | Detailed description of the task |
-| Tag | Category or label assigned to the task (`Todo` by default) |
-| Done | Indicates whether the task is completed (`false` by default) |
-| Created At | Automatically generated creation timestamp |
-| Updated At | Automatically generated timestamp of the last update |
+| Field       | Description                                                  |
+| ----------- | ------------------------------------------------------------ |
+| id          | Unique identifier for the task (`SERIAL PRIMARY KEY`)        |
+| title       | Task title                                                   |
+| description | Detailed description of the task                             |
+| tag         | Category or label assigned to the task (`Todo` by default)   |
+| done        | Indicates whether the task is completed (`false` by default) |
+| user_id     | Identifier of the user who owns the task (`UUID NOT NULL`)   |
+| created_at  | Automatically generated creation timestamp                   |
+| updated_at  | Automatically generated timestamp of the last update         |
 
 ---
