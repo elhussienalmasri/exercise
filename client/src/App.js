@@ -7,6 +7,8 @@ import Navbar from "./components/Navbar";
 import { BrowserRouter, Routes, Route } from "react-router-dom";
 import TaskState from "./context/tasks/TaskState";
 import Alert from "./components/Alert";
+import SignUp from "./components/Signup";
+import Login from "./components/Login";
 
 function App() {
   const [alert, setAlert] = useState(null);
@@ -25,7 +27,7 @@ function App() {
     <>
       <TaskState>
         <BrowserRouter>
-          <Navbar />
+          <Navbar showAlert={showAlert} />
           <Alert alert={alert} />
 
           <div className="container my-5">
@@ -33,6 +35,11 @@ function App() {
               <Route path="/" element={<Tasks showAlert={showAlert} />} />
               <Route path="/add" element={<AddTask showAlert={showAlert} />} />
               <Route path="/about" element={<About showAlert={showAlert} />} />
+              <Route path="/login" element={<Login showAlert={showAlert} />} />
+              <Route
+                path="/signup"
+                element={<SignUp showAlert={showAlert} />}
+              />
             </Routes>
           </div>
         </BrowserRouter>
