@@ -17,22 +17,27 @@ function AddTask(props) {
     e.preventDefault();
 
     if (!task.title.trim()) {
-      alert("Title is required.");
+      props.showAlert("Title is required.", "danger");
       return;
     }
 
     if (!task.description.trim()) {
-      alert("Description is required.");
+      props.showAlert("Description is required.", "danger");
       return;
     }
 
-    const success = await addTask(task.title, task.description, task.tag);
+    const result = await addTask(task.title, task.description, task.tag);
 
-    if (success) {
-      setTask({ title: "", description: "", tag: "" });
-      props.showAlert("Task added successfully", "success");
+    if (result.success) {
+      setTask({
+        title: "",
+        description: "",
+        tag: "",
+      });
+
+      props.showAlert(result.message, "success");
     } else {
-      props.showAlert("Failed to add task", "danger");
+      props.showAlert(result.message, "danger");
     }
   };
 

@@ -10,6 +10,7 @@ export const initializeDatabase = async () => {
         description TEXT NOT NULL,
         tag VARCHAR(100) NOT NULL DEFAULT 'Todo',
         done BOOLEAN NOT NULL DEFAULT FALSE,
+        user_id UUID NOT NULL,
         created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
         updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
       );

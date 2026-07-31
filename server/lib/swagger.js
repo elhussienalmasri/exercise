@@ -14,6 +14,16 @@ const options = {
         url: "http://localhost:5000",
       },
     ],
+    components: {
+      securitySchemes: {
+        bearerAuth: {
+          type: "http",
+          scheme: "bearer",
+          bearerFormat: "JWT",
+          description: "Enter your JWT access token.",
+        },
+      },
+    },
   },
   apis: ["./routes/*.js"],
 };

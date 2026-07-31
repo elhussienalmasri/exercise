@@ -8,12 +8,12 @@ function TaskItems(props) {
   const { deleteTask } = context;
 
   const handleDelete = async () => {
-    const success = await deleteTask(task.id);
+    try {
+      const result = await deleteTask(task.id);
 
-    if (success) {
-      props.showAlert("Task deleted successfully", "success");
-    } else {
-      props.showAlert("Failed to delete task", "danger");
+      props.showAlert(result.message, "success");
+    } catch (error) {
+      props.showAlert(error.message, "danger");
     }
   };
 

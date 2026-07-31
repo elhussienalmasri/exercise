@@ -29,34 +29,48 @@ const TaskState = (props) => {
         description,
         tag,
       });
-      settasks((prevTasks) => prevTasks.concat(response.data));
 
-      return true;
+      settasks((prevTasks) => prevTasks.concat(response.data.data));
+
+      return {
+        success: true,
+        message: response.data.message || "Task added successfully",
+      };
     } catch (error) {
       console.error("Error adding task:", error);
-      return false;
+
+      return {
+        success: false,
+        message: error.response?.data?.message || "Failed to add task",
+      };
     }
   };
+
   // delete a task
   const deleteTask = async (id) => {
     try {
-      await axiosInstance.delete(`/api/tasks/${id}`);
+      const { data } = await axiosInstance.delete(`/api/tasks/${id}`);
 
       const newTasks = tasks.filter((task) => task.id !== id);
       settasks(newTasks);
 
-      return true;
+      return {
+        success: true,
+        message: data.message || "Task deleted successfully.",
+      };
     } catch (error) {
       console.error("Error deleting task:", error);
-      return false;
+
+      throw new Error(
+        error.response?.data?.message || "Failed to delete task.",
+      );
     }
   };
 
   // edit a task
   const editTask = async (id, title, description, tag) => {
     try {
-      await axiosInstance.put(`/api/tasks/${id}`, {
-        id,
+      const { data } = await axiosInstance.put(`/api/tasks/${id}`, {
         title,
         description,
         tag,
@@ -77,10 +91,17 @@ const TaskState = (props) => {
       }
 
       settasks(newTasks);
-      return true;
+
+      return {
+        success: true,
+        message: data.message || "Task updated successfully.",
+      };
     } catch (error) {
       console.error("Error editing task:", error);
-      return false;
+
+      throw new Error(
+        error.response?.data?.message || "Failed to update task.",
+      );
     }
   };
 

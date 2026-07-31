@@ -19,13 +19,22 @@ export const createTask = async (req, res) => {
       });
     }
 
+    const userId = req.user.id;
+
     const query = `
-      INSERT INTO task (title, description, tag, done)
-      VALUES ($1, $2, $3, $4)
+      INSERT INTO task 
+      (
+        title,
+        description,
+        tag,
+        done,
+        user_id
+      )
+      VALUES ($1, $2, $3, $4, $5)
       RETURNING *;
     `;
 
-    const values = [title, description, tag, done ?? false];
+    const values = [title, description, tag ?? "Todo", done ?? false, userId];
 
     const { rows } = await pool.query(query, values);
 
@@ -104,6 +113,8 @@ export const updateTask = async (req, res) => {
     const { id } = req.params;
     const { title, description, tag, done } = req.body;
 
+    const userId = req.user.id;
+
     if (!title || !description) {
       return res.status(400).json({
         success: false,
@@ -118,6 +129,29 @@ export const updateTask = async (req, res) => {
       });
     }
 
+    // Check if the task exists
+    const taskResult = await pool.query("SELECT * FROM task WHERE id = $1", [
+      id,
+    ]);
+
+    if (taskResult.rows.length === 0) {
+      return res.status(404).json({
+        success: false,
+        message: "Task not found.",
+      });
+    }
+
+    const task = taskResult.rows[0];
+
+    // Check if the logged-in user owns the task
+    if (task.user_id !== userId) {
+      return res.status(403).json({
+        success: false,
+        message: "You are not allowed to edit this task.",
+      });
+    }
+
+    // 3. Update the task
     const { rows } = await pool.query(
       `
       UPDATE task
@@ -133,20 +167,13 @@ export const updateTask = async (req, res) => {
       [title, description, tag, done ?? false, id],
     );
 
-    if (rows.length === 0) {
-      return res.status(404).json({
-        success: false,
-        message: "Task not found",
-      });
-    }
-
-    res.status(200).json({
+    return res.status(200).json({
       success: true,
-      message: "Task updated successfully",
+      message: "Task updated successfully.",
       data: rows[0],
     });
   } catch (error) {
-    res.status(500).json({
+    return res.status(500).json({
       success: false,
       message: error.message,
     });
@@ -157,24 +184,38 @@ export const updateTask = async (req, res) => {
 export const deleteTask = async (req, res) => {
   try {
     const { id } = req.params;
+    const userId = req.user.id;
 
-    const { rowCount } = await pool.query(`DELETE FROM task WHERE id = $1`, [
-      id,
-    ]);
+    // Check if the task exists
+    const taskResult = await pool.query(
+      "SELECT user_id FROM task WHERE id = $1",
+      [id],
+    );
 
-    if (rowCount === 0) {
+    if (taskResult.rows.length === 0) {
       return res.status(404).json({
         success: false,
-        message: "Task not found",
+        message: "Task not found.",
       });
     }
 
-    res.status(200).json({
+    // Check if the logged-in user owns the task
+    if (taskResult.rows[0].user_id !== userId) {
+      return res.status(403).json({
+        success: false,
+        message: "You are not allowed to delete this task.",
+      });
+    }
+
+    // Delete the task
+    await pool.query("DELETE FROM task WHERE id = $1", [id]);
+
+    return res.status(200).json({
       success: true,
-      message: "Task deleted successfully",
+      message: "Task deleted successfully.",
     });
   } catch (error) {
-    res.status(500).json({
+    return res.status(500).json({
       success: false,
       message: error.message,
     });

@@ -37,18 +37,18 @@ function Tasks(props) {
   const handleEdit = async (e) => {
     e.preventDefault();
 
-    const success = await editTask(
-      etask.id,
-      etask.title,
-      etask.description,
-      etask.tag,
-    );
+    try {
+      const result = await editTask(
+        etask.id,
+        etask.title,
+        etask.description,
+        etask.tag,
+      );
 
-    if (success) {
       refclose.current.click();
-      props.showAlert("Task updated successfully", "success");
-    } else {
-      props.showAlert("Failed to update task", "danger");
+      props.showAlert(result.message, "success");
+    } catch (error) {
+      props.showAlert(error.message, "danger");
     }
   };
   return (
