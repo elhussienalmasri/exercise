@@ -1,8 +1,8 @@
-# 🕷️ Web Scraper API
+# 🤖 Scraper AI Enrichment
 
 ## 📖 Description
 
-A Node.js web scraper project that collects data from public websites and provides REST APIs to access the scraped content.
+A Node.js web scraper project that collects data from public websites, provides REST APIs for accessing scraped content, and uses AI-powered LLM endpoints to analyze and enrich books and quotes with structured insights.
 
 The project supports two modes of operation:
 
@@ -11,6 +11,10 @@ The project supports two modes of operation:
 
 - ⚡ **Without MongoDB/Mongoose:**  
   The application can run normally without a database connection by scraping data directly from websites and returning the results through the API.
+
+
+🤖 **AI-Powered Enrichment:**
+Book and quote data can be processed through LLM-powered endpoints to analyze and enrich the scraped content with structured information such as categories, summaries, tone, target audience, relevance scores, and insights
 
 MongoDB is an optional storage layer. The application continues working even when the database is unavailable.
 
@@ -21,6 +25,8 @@ MongoDB is an optional storage layer. The application continues working even whe
 - 📚 Scrape books from Books to Scrape website
 - 💬 Scrape quotes from Quotes to Scrape website
 - 🏷️ Scrape quotes by tag/category
+- 🤖 AI-powered book and quote enrichment
+- 🧠 LLM-based content categorization and analysis
 - 💾 Store scraped data in MongoDB
 - 🔄 Cache results to reduce repeated scraping
 - 🚀 Continue working without MongoDB
@@ -28,6 +34,12 @@ MongoDB is an optional storage layer. The application continues working even whe
 - 🕷️ Browser automation scraping with Playwright
 - 🏷️ Automatic quote tag management
 - 🛡️ Database connection handling with fallback support when unavailable
+- ✅ **Input Validation** — Uses Zod schema for strict validation
+- ⏱️ **Timeout Protection** — 10-second timeout with automatic retries
+- 💰 **Cost Tracking** — Logs and tracks API costs
+- 🔒 **Cost Limits** — Respects maximum spend limits
+- 📊 **Statistics** — Get cost breakdown and usage stats
+
 
 ---
 
@@ -35,9 +47,11 @@ MongoDB is an optional storage layer. The application continues working even whe
 
 - 🟢 **Node.js** — Backend runtime environment
 - 🚂 **Express.js** — REST API framework
+- 🤖 LLM/AI — Content enrichment and analysis
 - 🍃 **MongoDB** — Database for storing scraped data
 - 🗂️ **Mongoose** — MongoDB object modeling
 - 🎭 **Playwright** — Web scraping and browser automation
+- 🛡️ **Zod** — Input and AI response validation
 
 ---
 
@@ -54,7 +68,7 @@ git clone <repository-url>
 Move into the project directory:
 
 ```bash
-cd web-scraper
+cd llm-enrichment
 ```
 
 ---
@@ -85,6 +99,35 @@ PORT=3000
 > ⚠️ **Note:** `MONGODB_URI` is optional.
 > The project can run without MongoDB by scraping data directly from websites.
 > Adding `MONGODB_URI` enables database storage and caching.
+
+## 🔧 LLM Configuration
+
+Create/update `.env` file with LLM settings:
+
+```env
+LLM_ENABLED=true
+# Choose provider: 'ollama' or 'openrouter'
+LLM_PROVIDER=ollama
+
+# Ollama (locally)
+OLLAMA_URL=http://localhost:11434/v1
+OLLAMA_MODEL=gemma3:1b
+
+# OpenRouter (cloud-based)
+LLM_API_KEY=your_api_key_here
+LLM_API_URL=https://openrouter.ai/api/v1
+LLM_MODEL=openrouter/auto
+
+# Timeouts & Retries
+LLM_TIMEOUT_MS=10000       # 10 seconds
+LLM_MAX_RETRIES=3
+
+# Cost Management
+MAX_COST_LIMIT_USD=10.00
+COST_LIMIT_ENABLED=true
+```
+
+
 
 ---
 
@@ -149,6 +192,72 @@ GET http://localhost:3000/api/quotes/books
 ```
 
 > **Note:** If the requested tag does not exist, the API returns a list of available tags that can be used in the request.
+
+---
+
+## 🤖 LLM Book Enrichment
+
+### ✨ Enrich a Book with AI Metadata
+
+**Endpoint:** `POST /enrich-book`
+
+Send a book record and get AI-generated category, summary, and quality score.
+
+```bash
+curl -X POST http://localhost:3000/api/enrich-book \
+  -H "Content-Type: application/json" \
+  -d '{
+    "title": "The Disappearing Spoon",
+    "rating": "Five",
+    "price": "£34.50"
+  }'
+```
+
+#### 📊 Get Cost Statistics
+
+**Endpoint:** `GET /enrich-book/stats`
+
+```bash
+curl http://localhost:3000/api/enrich-book/stats | jq
+```
+
+#### 📝 Get Recent Logs
+
+**Endpoint:** `GET /enrich-book/logs?limit=10`
+
+```bash
+curl http://localhost:3000/api/enrich-book/logs?limit=5 | jq
+```
+
+### ✨ Enrich a Quote with AI Metadata
+
+**Endpoint:** `POST /enrich-quote`
+
+Send a quote record and get AI-generated tone, category, target audience, relevance score, and insight depth.
+
+```bash
+curl -X POST http://localhost:3000/api/enrich-quote \
+  -H "Content-Type: application/json" \
+  -d '{
+    "text": "The important thing is to never stop questioning.",
+    "author": "Albert Einstein"
+  }'
+```
+
+#### 📊 Get Cost Statistics
+
+**Endpoint:** `GET /enrich-quote/stats`
+
+```bash
+curl http://localhost:3000/api/enrich-quote/stats | jq
+```
+####  📝 Get Recent Logs
+
+**Endpoint:** `GET /enrich-quote/logs?limit=7`
+
+```bash
+curl http://localhost:3000/api/enrich-quote/logs?limit=5 | jq
+```
 
 ---
 
@@ -226,15 +335,21 @@ When `MONGODB_URI` is not configured:
 ## 📂 Project Structure
 
 ```
-web-scraper
+scraper-llm-enrichment
+├── JOB-CARD.md
 ├── README.md
 ├── controllers
+│   ├── book-enrich.controller.js
 │   ├── book.controller.js
 │   ├── quote-category.controller.js
+│   ├── quote-enrich.controller.js
 │   └── quote.controller.js
-├── lib
-│   └── db.js
 ├── index.js
+├── lib
+│   ├── cost-logger.js
+│   ├── db.js
+│   ├── llm-config.js
+│   └── schemas.js
 ├── models
 │   ├── allTag.model.js
 │   ├── book.model.js
@@ -243,9 +358,14 @@ web-scraper
 │   └── tag.model.js
 ├── package-lock.json
 ├── package.json
+├── prompts
+│   ├── enrich-book-v1.md
+│   └── enrich-quote-v1.md
 ├── routes
+│   ├── book-enrich.routes.js
 │   ├── book.routes.js
 │   ├── quote-category.routes.js
+│   ├── quote-enrich.routes.js
 │   └── quote.route.js
 ├── scrapers
 │   ├── book.scraper.js
@@ -253,6 +373,7 @@ web-scraper
 │   └── quote.scraper.js
 ├── services
 │   ├── book.service.js
+│   ├── llm.service.js
 │   ├── quote-category.service.js
 │   └── quote.service.js
 └── utils
