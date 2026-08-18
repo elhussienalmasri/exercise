@@ -53,6 +53,14 @@ async function enrichBook(req, res) {
   } catch (error) {
     console.error("Error in enrichBook:", error);
 
+    if (error.statusCode === 503) {
+      return res.status(503).json({
+        success: false,
+        error: "AI service is temporarily disabled",
+        details: error.message,
+      });
+    }
+
     if (error.name === "ZodError") {
       return res.status(400).json({
         success: false,

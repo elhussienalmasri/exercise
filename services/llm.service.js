@@ -86,6 +86,14 @@ async function callLLMOnce(prompt, timeoutMs) {
  * Call OpenRouter API
  */
 async function callOpenRouter(prompt, providerConfig, timeoutMs) {
+  const llmEnabled =
+    (process.env.LLM_ENABLED ?? "true").toLowerCase() === "true";
+
+  if (!llmEnabled) {
+    const error = new Error("AI service is temporarily disabled");
+    error.statusCode = 503;
+    throw error;
+  }
   const costPerToken = getCostPerToken();
 
   try {
@@ -150,6 +158,15 @@ async function callOpenRouter(prompt, providerConfig, timeoutMs) {
  * Call Ollama API (local)
  */
 async function callOllama(prompt, providerConfig, timeoutMs) {
+  const llmEnabled =
+    (process.env.LLM_ENABLED ?? "true").toLowerCase() === "true";
+
+  // Kill switch
+  if (!llmEnabled) {
+    const error = new Error("AI service is temporarily disabled");
+    error.statusCode = 503;
+    throw error;
+  }
   const costPerToken = getCostPerToken();
 
   try {
@@ -209,6 +226,14 @@ async function callOllama(prompt, providerConfig, timeoutMs) {
  * Determine if an error is retryable
  */
 function isRetryableError(error) {
+  const status = error.response?.status;
+
+  // Never retry client/authentication errors
+  if (status === 400 || status === 401 || status === 403) {
+    return false;
+  }
+
+  // Retry timeouts
   if (
     error.message.includes("timeout") ||
     error.message.includes("timed out")
@@ -216,7 +241,8 @@ function isRetryableError(error) {
     return true;
   }
 
-  if (error.response?.status === 429 || error.response?.status >= 500) {
+  // Retry rate limits and server errors
+  if (status === 429 || status >= 500) {
     return true;
   }
 
