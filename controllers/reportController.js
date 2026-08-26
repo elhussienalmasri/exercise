@@ -40,9 +40,10 @@ async function createPdf(html, outputPath) {
 }
 
 function filenameFor(reportId, type, title) {
-  if (type === 'inventory') return `inventory-report-${reportId}.pdf`;
+  const timestamp = Date.now();
+  if (type === 'inventory') return `inventory-report-${timestamp}-${reportId}.pdf`;
   const slug = String(title).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 80) || 'book';
-  return `book-${reportId}-${slug}.pdf`;
+  return `book-${timestamp}-${reportId}-${slug}.pdf`;
 }
 
 function saveReport(tempPath, type, title) {
