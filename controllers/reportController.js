@@ -25,15 +25,15 @@ function getReportData(minRating) {
   return { totalBooks, avgPrice, top5, ratings, allBooks };
 }
 
-async function createPdf(html) {
+async function createPdf(html, outputPath) {
   fs.mkdirSync(reportsDir, { recursive: true });
-  const tempPath = path.join(reportsDir, `temp-${Date.now()}-${Math.random().toString(16).slice(2)}.pdf`);
+  const pdfPath = outputPath || path.join(reportsDir, `temp-${Date.now()}-${Math.random().toString(16).slice(2)}.pdf`);
   const browser = await chromium.launch();
   try {
     const page = await browser.newPage();
     await page.setContent(html);
-    await page.pdf({ path: tempPath, format: 'A4', printBackground: true, displayHeaderFooter: true, footerTemplate: '<div style="font-size:8px;width:100%;text-align:center;color:#64748b">Bookstore Report - <span class="pageNumber"></span> / <span class="totalPages"></span></div>', margin: { top: '18mm', bottom: '20mm' } });
-    return tempPath;
+    await page.pdf({ path: pdfPath, format: 'A4', printBackground: true, displayHeaderFooter: true, footerTemplate: '<div style="font-size:8px;width:100%;text-align:center;color:#64748b">Bookstore Report - <span class="pageNumber"></span> / <span class="totalPages"></span></div>', margin: { top: '18mm', bottom: '20mm' } });
+    return pdfPath;
   } finally {
     await browser.close();
   }
@@ -54,15 +54,50 @@ function saveReport(tempPath, type, title) {
   return id;
 }
 
+function reserveDailyInventoryReport(today) {
+  db.exec('BEGIN IMMEDIATE');
+
+  try {
+    const existing = db.prepare("SELECT id FROM reports WHERE type = 'inventory' AND DATE(created_at) = ? ORDER BY id DESC LIMIT 1").get(today);
+    if (existing) {
+      db.exec('COMMIT');
+      return { id: existing.id, existing: true };
+    }
+
+    const result = db.prepare("INSERT INTO reports (path, type) VALUES ('', 'inventory')").run();
+    const id = Number(result.lastInsertRowid);
+    const finalPath = path.join(reportsDir, filenameFor(id, 'inventory'));
+    db.prepare('UPDATE reports SET path = ? WHERE id = ?').run(finalPath, id);
+    db.exec('COMMIT');
+    return { id, finalPath, existing: false };
+  } catch (error) {
+    db.exec('ROLLBACK');
+    throw error;
+  }
+}
+
 export const generateInventoryReport = async (req, res) => {
   try {
     const { force = false, min_rating: minRating } = req.body ?? {};
     if (minRating !== undefined && (!Number.isInteger(minRating) || minRating < 1 || minRating > 5)) throw new Error('min_rating must be an integer from 1 to 5');
+
     if (!force && minRating === undefined) {
       const today = new Date().toISOString().slice(0, 10);
-      const existing = db.prepare("SELECT id FROM reports WHERE type = 'inventory' AND DATE(created_at) = ? ORDER BY id DESC LIMIT 1").get(today);
-      if (existing) return res.status(200).json({ success: true, id: existing.id, file: `/reports/${existing.id}/file`, message: 'Returned existing report for today' });
+      const reservation = reserveDailyInventoryReport(today);
+
+      if (reservation.existing) {
+        return res.status(200).json({ success: true, id: reservation.id, file: `/reports/${reservation.id}/file`, message: 'Returned existing report for today' });
+      }
+
+      try {
+        await createPdf(generateInventoryReportHTML(getReportData()), reservation.finalPath);
+        return res.status(201).json({ success: true, id: reservation.id, file: `/reports/${reservation.id}/file` });
+      } catch (error) {
+        db.prepare('DELETE FROM reports WHERE id = ?').run(reservation.id);
+        throw error;
+      }
     }
+
     const reportId = saveReport(await createPdf(generateInventoryReportHTML(getReportData(minRating))), 'inventory');
     return res.status(201).json({ success: true, id: reportId, file: `/reports/${reportId}/file` });
   } catch (error) {
