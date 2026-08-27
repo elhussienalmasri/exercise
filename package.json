@@ -1,0 +1,33 @@
+{
+  "name": "ai-exam-system",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "lint": "next lint",
+    "inngest:dev": "npx inngest-cli@latest dev -u http://localhost:3000/api/inngest"
+  },
+  "dependencies": {
+    "@google/generative-ai": "^0.24.0",
+    "@inngest/agent-kit": "^0.13.2",
+    "@opentelemetry/winston-transport": "^0.31.0",
+    "@xyflow/react": "^12.11.5",
+    "bcryptjs": "^2.4.3",
+    "clsx": "^2.1.1",
+    "inngest": "^4.18.1",
+    "jsonwebtoken": "^9.0.2",
+    "lucide-react": "^0.475.0",
+    "mongoose": "^8.10.1",
+    "next": "14.2.23",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "tailwind-merge": "^2.6.0"
+  },
+  "devDependencies": {
+    "autoprefixer": "^10.4.20",
+    "postcss": "^8.5.2",
+    "tailwindcss": "^3.4.17"
+  }
+}
