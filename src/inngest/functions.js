@@ -102,3 +102,45 @@ export const makeReport = inngest.createFunction(
     }
 );
 
+export const heartbeat = inngest.createFunction(
+    { id: "heartbeat" },
+    { cron: "* * * * *" }, 
+    async ({ step }) => {
+        await step.run("log-summary", async () => {
+            const reports = await reportService.getAllReports();
+            const summary = reports.reduce((acc, curr) => {
+                acc[curr.status] = (acc[curr.status] || 0) + 1;
+                return acc;
+            }, { pending: 0, processing: 0, done: 0, failed: 0 });
+            
+            console.log(`Heartbeat Summary: ${summary.pending} pending, ${summary.processing} processing, ${summary.done} done, ${summary.failed} failed`);
+            return summary;
+        });
+    }
+);
+
+export const cleanupReports = inngest.createFunction(
+    { id: "cleanup-reports" },
+    { cron: "0 * * * *" }, 
+    async ({ step }) => {
+        await step.run("cleanup", async () => {
+            const reports = await reportService.getAllReports();
+            const now = new Date();
+            let cleanedCount = 0;
+            
+            for (const report of reports) {
+                if (report.status === "done") {
+                    const updatedAt = new Date(report.updatedAt);
+                    const diffMins = (now - updatedAt) / (1000 * 60);
+                    if (diffMins > 10) {
+                        await reportService.deleteReportFile(report.id);
+                        await reportService.deleteReportData(report.id);
+                        cleanedCount++;
+                    }
+                }
+            }
+            console.log(`Cleanup Summary: Deleted ${cleanedCount} old reports`);
+            return { cleanedCount };
+        });
+    }
+);
