@@ -7,16 +7,16 @@ import {
   deleteTask,
   searchTasks,
 } from "../controllers/task.controller.js";
-
-import auth from "../middleware/auth.js";
+import { requireRegisteredVisitor, requireVisitor } from "../middleware/auth.js";
 
 const router = express.Router();
+
 /**
  * @swagger
  * /api/tasks:
  *   post:
  *     summary: Create a new task
- *     description: Creates a new task for the authenticated user.
+ *     description: Creates a new task for the authenticated Widget Platform visitor.
  *     tags:
  *       - Tasks
  *     security:
@@ -99,7 +99,7 @@ const router = express.Router();
  *       500:
  *         description: Internal server error
  */
-router.post("/", auth, createTask);
+router.post("/", requireVisitor, requireRegisteredVisitor, createTask);
 
 /**
  * @swagger
@@ -108,6 +108,8 @@ router.post("/", auth, createTask);
  *     summary: Get all tasks
  *     tags:
  *       - Tasks
+ *     security:
+ *       - bearerAuth: []
  *     responses:
  *       200:
  *         description: List of tasks retrieved successfully
@@ -148,7 +150,7 @@ router.post("/", auth, createTask);
  *       500:
  *         description: Internal server error
  */
-router.get("/", getAllTasks);
+router.get("/", requireVisitor, requireRegisteredVisitor, getAllTasks);
 
 /**
  * @swagger
@@ -157,6 +159,8 @@ router.get("/", getAllTasks);
  *     summary: Search tasks by title or description
  *     tags:
  *       - Tasks
+ *     security:
+ *       - bearerAuth: []
  *     parameters:
  *       - in: query
  *         name: q
@@ -210,7 +214,7 @@ router.get("/", getAllTasks);
  *       500:
  *         description: Internal server error
  */
-router.get("/search", searchTasks);
+router.get("/search", requireVisitor, requireRegisteredVisitor, searchTasks);
 
 /**
  * @swagger
@@ -219,6 +223,8 @@ router.get("/search", searchTasks);
  *     summary: Get a task by ID
  *     tags:
  *       - Tasks
+ *     security:
+ *       - bearerAuth: []
  *     parameters:
  *       - in: path
  *         name: id
@@ -270,7 +276,7 @@ router.get("/search", searchTasks);
  *       500:
  *         description: Internal server error
  */
-router.get("/:id", getTask);
+router.get("/:id", requireVisitor, requireRegisteredVisitor, getTask);
 
 /**
  * @swagger
@@ -341,7 +347,7 @@ router.get("/:id", getTask);
  *       500:
  *         description: Internal server error
  */
-router.put("/:id", auth, updateTask);
+router.put("/:id", requireVisitor, requireRegisteredVisitor, updateTask);
 
 /**
  * @swagger
@@ -384,6 +390,6 @@ router.put("/:id", auth, updateTask);
  *       500:
  *         description: Internal server error
  */
-router.delete("/:id", auth, deleteTask);
+router.delete("/:id", requireVisitor, requireRegisteredVisitor, deleteTask);
 
 export default router;

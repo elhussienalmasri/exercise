@@ -53,6 +53,7 @@ function EditTask(props) {
                     <option value="Academic">Academic</option>
                     <option value="Personal">Personal</option>
                     <option value="Others">Others</option>
+                    <option value="Done">Done</option>
                   </select>
                 </div>
                 <div className="mb-3 ">

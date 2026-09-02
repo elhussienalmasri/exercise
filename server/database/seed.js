@@ -1,44 +1,57 @@
 import pool from "../lib/db.js";
 
+const seedVisitor = {
+  id: "00000000-0000-4000-8000-000000000001",
+  email: "mock@example.test",
+};
+
 export const seedDatabase = async () => {
-  const { rows } = await pool.query("SELECT COUNT(*)::int AS count FROM task");
+  await pool.query(
+    `
+      INSERT INTO visitor (id, email)
+      VALUES ($1, $2)
+      ON CONFLICT (id) DO UPDATE SET email = EXCLUDED.email
+    `,
+    [seedVisitor.id, seedVisitor.email],
+  );
+
+  const { rows } = await pool.query(
+    "SELECT COUNT(*)::int AS count FROM task WHERE user_id = $1",
+    [seedVisitor.id],
+  );
 
   if (rows[0].count > 0) {
     return;
   }
 
-  // Fake user ID for development seed data only.
-  // Real tasks will use the authenticated Supabase user's ID (req.user.id).
-  const seedUserId = "00000000-0000-0000-0000-000000000000";
-
   await pool.query(
     `
-    INSERT INTO task (title, description, tag, done, user_id)
-    VALUES
-      ($1, $2, $3, $4, $5),
-      ($6, $7, $8, $9, $10),
-      ($11, $12, $13, $14, $15)
+      INSERT INTO task (title, description, tag, done, user_id)
+      VALUES
+        ($1, $2, $3, $4, $5),
+        ($6, $7, $8, $9, $10),
+        ($11, $12, $13, $14, $15)
     `,
     [
       "Welcome",
       "This is the first task.",
       "Todo",
       false,
-      seedUserId,
+      seedVisitor.id,
 
       "Create PostgreSQL project",
       "Practice creating and updating tasks.",
       "In Progress",
       false,
-      seedUserId,
+      seedVisitor.id,
 
       "Complete setup",
       "Your application is ready to use.",
       "Done",
       true,
-      seedUserId,
+      seedVisitor.id,
     ],
   );
 
-  console.log("✅ Database seeded.");
+  console.log("✅ Development seed data created.");
 };

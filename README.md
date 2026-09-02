@@ -2,9 +2,14 @@
 
 A simple full-stack Tasks Application built with the PERN stack (PostgreSQL, Express.js, React.js, and Node.js). The application allows users to securely create, manage, search, and organize tasks using tags. Task data is stored in a PostgreSQL database accessed through node-postgres (`pg`).
 
-The application includes authentication powered by **Supabase Auth**, allowing users to securely sign up, log in, and manage their own tasks. Each authenticated user receives a JWT access token from Supabase, which is used to access protected API endpoints.
+The application embeds Widget Platform signup and login widgets. Widget Platform manages visitor accounts and issues the tokens used to access tasks.
 
-Users can only create, update, and delete tasks that belong to their account. Task ownership is enforced by matching the authenticated Supabase user's ID (`req.user.id`) with the task's `user_id` stored in the database.
+Users can only view, create, update, delete, and search tasks that belong to their account. Task ownership is enforced by matching the verified Widget Platform visitor ID (`req.visitor.id`) with the task's `user_id` stored in the database.
+### Task Route Security
+
+Before TASKBOOK creates, updates, or deletes a task, the task route runs `requireVisitor` middleware. The middleware forwards the visitor token and widget ID to Widget Platform’s `/widgets/:id/me` endpoint, receives the verified visitor ID, and sets `req.visitor.id`.
+
+Task queries use that ID as `task.user_id`, so a visitor can create tasks only for their own ID and can update or delete only tasks that belong to that ID.
 
 ## 🚀 Features
 
@@ -38,7 +43,65 @@ Users can only create, update, and delete tasks that belong to their account. Ta
 
 ### 🔐 Authentication
 
-- 🔑 Supabase Auth
+- 🔑 Widget Platform embedded authentication
+
+---
+
+## Widget Platform Authentication Flow
+
+The TaskApp signup and login pages embed linked [Widget Platform](https://github.com/elhussienalmasri/flyrank-capstone-widget-platform) widgets, so a visitor can create and verify an account before using the same credentials to log in.
+
+### 1. Configure email-verified signup
+
+![Signup widget email verification settings](images/signup-widget-email-verification-settings.png)
+
+The checked **Email verification** option requires visitors to verify their email address before their signup account is created.
+
+### 2. Create the linked login widget
+
+The login widget authenticates visitors against accounts created through the verified signup widget.
+
+![Login widget for verified signup](images/login-widget-for-verified-signup.png)
+
+### 3. Use both generated widget scripts
+
+Widget Platform automatically generates a signup or login script snippet when each widget is created; TaskApp uses the two generated script URLs to embed both widgets.
+
+![Signup and login widget scripts](images/signup-and-login-widgets-scripts.png)
+
+### 4. Sign up on the TaskApp site
+
+The visitor enters their account details through the embedded signup widget on the TaskApp site.
+
+![Visitor signup verification widget](images/customer-signup-verification-widget.png)
+
+### 5. Verify the email address
+
+The visitor receives an email verification code and enters it on the verification screen to complete signup; after successful verification, the widget creates the account and signs the visitor in automatically.
+
+![Signup widget verification-code email](images/signup-widget-verification-code-email.png)
+
+![Signup email verification code entered](images/signup-email-verification-code-entered-screen.png)
+
+After the visitor account is created, the Widget Platform account owner can find it on the Widget Platform `/visitors` page.
+
+### 6. Use TaskApp after verified signup
+
+The verified visitor can access TaskApp and create tasks after the automatic sign-in completes.
+
+![TaskApp after email-verified signup](images/task-app-after-email-verified-signup.png)
+
+### 7. Log out and log in again
+
+After logging out, the visitor can use the linked login widget with their verified email address and password to sign in again.
+
+![Visitor login widget](images/customer-login-widget.png)
+
+### 8. Create and manage tasks
+
+The signed-in visitor can add and edit tasks in TaskApp after completing the verified signup and login flow.
+
+![TaskApp after verified user created tasks](images/task-app-after-verified-user-created-tasks.png)
 
 ---
 
@@ -49,7 +112,7 @@ This project includes interactive API documentation powered by **Swagger UI**.
 After starting the backend server, open the following URL in your browser:
 
 ```text
-http://localhost:3000/api-docs
+http://localhost:5000/api-docs
 ```
 
 Using the Swagger UI, you can:
@@ -58,7 +121,7 @@ Using the Swagger UI, you can:
 - View request and response schemas.
 - Try API requests directly from your browser.
 - Explore example requests and responses.
-- Authenticate using the login endpoint and use the returned JWT access token for protected endpoints.
+- Send a real Widget Platform visitor token to protected endpoints.
 
 ### 🔐 Authentication
 
@@ -66,11 +129,18 @@ Most task operations require authentication.
 
 To access protected endpoints:
 
-1. Open the Swagger UI documentation.
-2. Use the `/api/auth/login` endpoint to log in.
-3. Copy the returned `access_token` from the response.
-4. Click the **Authorize** button in Swagger UI.
-5. Enter the JWT access token to authenticate your requests.
+For normal TASKBOOK use, visitors sign up and sign in through the embedded Widget Platform widgets. After registration, TASKBOOK saves the visitor ID and email in its `visitor` database table. On later login, TASKBOOK checks that visitor ID and updates the visitor `last_login_at` value. Widget Platform stores the real token under `widget_visitor_token_<widget-id>` in browser storage, and the TASKBOOK frontend sends that token automatically with task requests; you can also copy it when you need to test a real token manually.
+
+For Swagger testing (`NODE_ENV=development`):
+
+1. Open Swagger UI at `/api-docs`.
+2. Choose one authentication method:
+   - Sign in through the embedded Widget Platform login widget, then copy the real token from `widget_visitor_token_<widget-id>` in browser storage.
+   - Or call `POST /api/mock/login` to create a temporary mock visitor session, then copy its returned `token`.
+3. Click **Authorize** and paste the selected token as the bearer token.
+4. Test protected task routes.
+
+> Swagger mock authentication is for local development only. Swagger UI and `/api/mock/login` do not exist when `NODE_ENV=production`.
 
 ### 🔒 Task Permissions
 
@@ -105,30 +175,43 @@ TaskApp
 │       ├── context
 │       ├── index.css
 │       ├── index.js
-│       └── logo.svg
+│       ├── logo.svg
+│       └── utils
 ├── docker-compose.yml
 ├── images
-│   └── initial-tasks.png
+│   ├── customer-login-widget.png
+│   ├── customer-signup-verification-widget.png
+│   ├── initial-tasks.png
+│   ├── login-widget-for-verified-signup.png
+│   ├── signup-and-login-widgets-scripts.png
+│   ├── signup-email-verification-code-entered-screen.png
+│   ├── signup-widget-email-verification-settings.png
+│   ├── signup-widget-verification-code-email.png
+│   ├── signup-widget-with-email-verification.png
+│   ├── task-app-after-email-verified-signup.png
+│   └── task-app-after-verified-user-created-tasks.png
 └── server
     ├── Dockerfile
     ├── controllers
-    │   ├── auth.controller.js
-    │   └── task.controller.js
+    │   ├── mockAuth.controller.js
+    │   ├── task.controller.js
+    │   └── visitor.controller.js
     ├── database
     │   ├── schema.js
     │   └── seed.js
     ├── index.js
     ├── lib
     │   ├── db.js
-    │   ├── supabase.js
+    │   ├── mockAuth.js
     │   └── swagger.js
     ├── middleware
     │   └── auth.js
     ├── package-lock.json
     ├── package.json
     └── routes
-        ├── auth.route.js
-        └── task.route.js
+        ├── mockAuth.route.js
+        ├── task.route.js
+        └── visitor.route.js
 ```
 
 ---
@@ -139,48 +222,7 @@ You can run the application using **Docker Compose** (recommended) or install an
 
 ---
 
-# 🐳 Option 1: Docker Compose (Recommended)
-
-### Clone the Repository
-
-```bash
-git clone <repository-url>
-cd <project-folder>
-```
-
-### Configure Environment Variables
-
-Create a `.env` file in the project root:
-
-```env
-DB_USER=
-DB_PASSWORD=
-DB_NAME=
-
-DB_HOST=
-DB_PORT=
-
-SUPABASE_URL=
-SUPABASE_SECRET_KEY=
-
-API_URL=
-```
-
-> **Note:** `API_URL` defaults to `http://localhost:5000`.
-
-## ▶️ Running the Project
-
-Build and start the application:
-
-```bash
-docker compose up --build
-```
-
-This command builds the Docker images (if necessary) and starts the frontend, backend, and PostgreSQL containers.
-
----
-
-# 📦 Option 2: Package Manager
+# 📦 Option 1: Package Manager
 
 ### Clone the Repository
 
@@ -209,7 +251,7 @@ npm install
 
 ### Configure the Backend
 
-Create a `.env` file inside the `./server` directory:
+Create a `.env` file in `/server`:
 
 ```env
 DB_USER=
@@ -218,21 +260,33 @@ DB_HOST=
 DB_PORT=
 DB_NAME=
 PORT=
-SUPABASE_URL=
-SUPABASE_SECRET_KEY=
+
+# Local
+# Extracted with new URL(WIDGET_PLATFORM_URL).origin
+WIDGET_PLATFORM_URL=http://localhost:4000/widget.js?id=your-widget-id
+
+# Deployed
+# WIDGET_PLATFORM_URL=https://your-widget-platform.example.com/widget.js?id=your-widget-id
 ```
 
 > **Note:** `PORT` defaults to `5000`.
 
 ### Configure the Frontend
 
-Create a `.env` file inside the `./client` directory:
+Create a `.env` file in `/client`:
 
 ```env
+# Local
 REACT_APP_API_URL=http://localhost:5000
+REACT_APP_SIGNUP_WIDGET_SCRIPT_URL=http://localhost:4000/widget.js?id=your-signup-widget-id
+REACT_APP_LOGIN_WIDGET_SCRIPT_URL=http://localhost:4000/widget.js?id=your-login-widget-id
+
+# Deployed
+# REACT_APP_SIGNUP_WIDGET_SCRIPT_URL=https://your-widget-platform.example.com/widget.js?id=your-signup-widget-id
+# REACT_APP_LOGIN_WIDGET_SCRIPT_URL=https://your-widget-platform.example.com/widget.js?id=your-login-widget-id
 ```
 
-> **Note:** `REACT_APP_API_URL` defaults to `http://localhost:5000`.
+> **Note:** `REACT_APP_API_URL` defaults to `http://localhost:5000`. For a deployed Widget Platform, replace `http://localhost:4000` with its public URL, for example `https://widgets.example.com/widget.js?id=your-widget-id`.
 
 ## ▶️ Running the Project
 
@@ -264,6 +318,55 @@ http://localhost:5000
 
 (or on the port specified by the `PORT` environment variable).
 
+# 🐳 Option 2: Docker Compose
+
+### Clone the Repository
+
+```bash
+git clone <repository-url>
+cd <project-folder>
+```
+
+### Configure Environment Variables
+
+Create a `.env` file in the project root:
+
+```env
+NODE_ENV=development
+DB_USER=postgres
+DB_PASSWORD=your-postgres-password
+DB_NAME=taskapp
+DB_HOST=postgres
+DB_PORT=5432
+PORT=5000
+
+# Local
+# Extracted with new URL(WIDGET_PLATFORM_URL).origin
+WIDGET_PLATFORM_URL=http://host.docker.internal:4000/widget.js?id=your-widget-id
+SIGNUP_WIDGET_SCRIPT_URL=http://localhost:4000/widget.js?id=your-signup-widget-id
+LOGIN_WIDGET_SCRIPT_URL=http://localhost:4000/widget.js?id=your-login-widget-id
+API_URL=http://localhost:5000
+
+# Deployed
+# WIDGET_PLATFORM_URL=https://your-widget-platform.example.com/widget.js?id=your-widget-id
+# SIGNUP_WIDGET_SCRIPT_URL=https://your-widget-platform.example.com/widget.js?id=your-signup-widget-id
+# LOGIN_WIDGET_SCRIPT_URL=https://your-widget-platform.example.com/widget.js?id=your-login-widget-id
+```
+
+> **Important:** Authorization happens in Widget Platform.
+
+## ▶️ Running the Project
+
+Build and start the application:
+
+```bash
+docker compose up --build
+```
+
+This command builds the Docker images (if necessary) and starts the frontend, backend, and PostgreSQL containers.
+
+---
+
 ## 🗄️ Database Initialization
 
 When you start the backend server:
@@ -290,7 +393,7 @@ Each seeded task includes:
 - `created_at` – Automatically set to the current date and time.
 - `updated_at` – Automatically set to the current date and time.
 
-> **Note:** Seed tasks are created with a fake `user_id` for development purposes. Real tasks created by users will use the authenticated Supabase user's ID (`req.user.id`).
+> **Note:** Tasks are scoped to the verified Widget Platform visitor ID (`req.visitor.id`).
 
 Since task ownership is enforced, seeded tasks cannot be edited or deleted by regular authenticated users unless their authenticated user ID matches the task's `user_id`. This prevents users from modifying or deleting tasks that do not belong to them.
 

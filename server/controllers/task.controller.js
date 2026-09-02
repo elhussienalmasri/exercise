@@ -4,7 +4,7 @@ export const createTask = async (req, res) => {
   try {
     const { title, description, tag, done } = req.body;
 
-    // Validate request body
+    // Validate request bodyken is invalid or expir
     if (!title || !description) {
       return res.status(400).json({
         success: false,
@@ -19,8 +19,6 @@ export const createTask = async (req, res) => {
       });
     }
 
-    const userId = req.user.id;
-
     const query = `
       INSERT INTO task 
       (
@@ -29,12 +27,19 @@ export const createTask = async (req, res) => {
         tag,
         done,
         user_id
+      
       )
       VALUES ($1, $2, $3, $4, $5)
       RETURNING *;
     `;
 
-    const values = [title, description, tag ?? "Todo", done ?? false, userId];
+    const values = [
+      title,
+      description,
+      tag ?? "Todo",
+      done ?? false,
+      req.visitor.id,
+    ];
 
     const { rows } = await pool.query(query, values);
 
@@ -53,11 +58,15 @@ export const createTask = async (req, res) => {
 // Get All Tasks
 export const getAllTasks = async (req, res) => {
   try {
-    const { rows } = await pool.query(`
+    const { rows } = await pool.query(
+      `
       SELECT *
       FROM task
+      WHERE user_id = $1
       ORDER BY created_at DESC
-    `);
+    `,
+      [req.visitor.id],
+    );
 
     res.status(200).json({
       success: true,
@@ -85,7 +94,10 @@ export const getTask = async (req, res) => {
       });
     }
 
-    const { rows } = await pool.query(`SELECT * FROM task WHERE id = $1`, [id]);
+    const { rows } = await pool.query(
+      "SELECT * FROM task WHERE id = $1 AND user_id = $2",
+      [id, req.visitor.id],
+    );
 
     if (rows.length === 0) {
       return res.status(404).json({
@@ -113,8 +125,6 @@ export const updateTask = async (req, res) => {
     const { id } = req.params;
     const { title, description, tag, done } = req.body;
 
-    const userId = req.user.id;
-
     if (!title || !description) {
       return res.status(400).json({
         success: false,
@@ -141,13 +151,10 @@ export const updateTask = async (req, res) => {
       });
     }
 
-    const task = taskResult.rows[0];
-
-    // Check if the logged-in user owns the task
-    if (task.user_id !== userId) {
+    if (taskResult.rows[0].user_id !== req.visitor.id) {
       return res.status(403).json({
         success: false,
-        message: "You are not allowed to edit this task.",
+        message: "You do not own this task.",
       });
     }
 
@@ -161,10 +168,10 @@ export const updateTask = async (req, res) => {
         tag = $3,
         done = $4,
         updated_at = CURRENT_TIMESTAMP
-      WHERE id = $5
+      WHERE id = $5 AND user_id = $6
       RETURNING *;
       `,
-      [title, description, tag, done ?? false, id],
+      [title, description, tag, done ?? false, id, req.visitor.id],
     );
 
     return res.status(200).json({
@@ -184,7 +191,6 @@ export const updateTask = async (req, res) => {
 export const deleteTask = async (req, res) => {
   try {
     const { id } = req.params;
-    const userId = req.user.id;
 
     // Check if the task exists
     const taskResult = await pool.query(
@@ -199,16 +205,18 @@ export const deleteTask = async (req, res) => {
       });
     }
 
-    // Check if the logged-in user owns the task
-    if (taskResult.rows[0].user_id !== userId) {
+    if (taskResult.rows[0].user_id !== req.visitor.id) {
       return res.status(403).json({
         success: false,
-        message: "You are not allowed to delete this task.",
+        message: "You do not own this task.",
       });
     }
 
     // Delete the task
-    await pool.query("DELETE FROM task WHERE id = $1", [id]);
+    await pool.query("DELETE FROM task WHERE id = $1 AND user_id = $2", [
+      id,
+      req.visitor.id,
+    ]);
 
     return res.status(200).json({
       success: true,
@@ -238,11 +246,11 @@ export const searchTasks = async (req, res) => {
       `
       SELECT *
       FROM task
-      WHERE title ILIKE $1
-         OR description ILIKE $1
+      WHERE user_id = $1
+        AND (title ILIKE $2 OR description ILIKE $2)
       ORDER BY created_at DESC
       `,
-      [`%${q}%`],
+      [req.visitor.id, `%${q}%`],
     );
 
     if (rows.length === 0) {

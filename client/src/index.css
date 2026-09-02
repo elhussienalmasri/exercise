@@ -29,3 +29,8 @@ button {
   color: blue;
   font-size: 12px;
 }
+
+.embedded-widget-host [data-widget-id] {
+  width: 100% !important;
+  max-width: 520px !important;
+}

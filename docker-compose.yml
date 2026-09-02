@@ -12,6 +12,8 @@ services:
       - CHOKIDAR_USEPOLLING=true
       - HOST=0.0.0.0
       - REACT_APP_API_URL=${API_URL:-http://localhost:5000}
+      - REACT_APP_SIGNUP_WIDGET_SCRIPT_URL=${SIGNUP_WIDGET_SCRIPT_URL}
+      - REACT_APP_LOGIN_WIDGET_SCRIPT_URL=${LOGIN_WIDGET_SCRIPT_URL}
     depends_on:
       - server
     networks:
@@ -29,8 +31,7 @@ services:
     env_file:
       - ./.env
     environment:
-      - SUPABASE_URL=${SUPABASE_URL}
-      - SUPABASE_SECRET_KEY=${SUPABASE_SECRET_KEY}
+      WIDGET_PLATFORM_URL: ${WIDGET_PLATFORM_URL}
     depends_on:
       - postgres
     networks:

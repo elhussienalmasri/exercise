@@ -1,24 +1,17 @@
 import React from "react";
 import { Link, useNavigate, useLocation } from "react-router-dom";
-import axiosInstance from "../api/axios";
 
 function Navbar(props) {
   const navigate = useNavigate();
   const location = useLocation();
-  const handleLogout = async () => {
-    try {
-      await axiosInstance.post("/api/auth/logout");
+  const handleLogout = () => {
+    localStorage.removeItem("taskapp_active_widget_id");
+    Object.keys(localStorage)
+      .filter((key) => key.startsWith("widget_visitor_token_"))
+      .forEach((key) => localStorage.removeItem(key));
 
-      localStorage.removeItem("token");
-
-      props.showAlert("Logged out successfully", "success");
-
-      navigate("/login");
-    } catch (error) {
-      console.error(error);
-
-      props.showAlert("Logout failed", "danger");
-    }
+    props.showAlert("Logged out successfully", "success");
+    navigate("/login");
   };
 
   return (
@@ -80,7 +73,7 @@ function Navbar(props) {
               </li>
             </ul>
 
-            {!localStorage.getItem("token") ? (
+            {!localStorage.getItem("taskapp_active_widget_id") ? (
               <form className="d-flex">
                 <Link
                   to="/login"
